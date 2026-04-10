@@ -1,0 +1,125 @@
+name: fzn-im
+
+services:
+
+  fuzion-db:
+    image: postgres:12
+    restart: always
+    environment:
+      - POSTGRES_DB=${FZN_DB_NAME}
+      - POSTGRES_USER=${FZN_DB_USER}
+      - POSTGRES_PASSWORD=${FZN_DB_PASSWORD}
+    volumes:
+      - ./fuzion-db-data:/var/lib/postgresql/data
+
+  fuzion-redis:
+    image: redis
+    restart: always
+
+  fuzion-socket:
+    image: docker.fzn.im/fuzion-socket:${FZN_SVC_TAG}
+    depends_on:
+      - fuzion-redis
+    restart: always
+    environment:
+      - RUST_BACKTRACE=1
+
+      - FZN_SOCKET_SECURITY_ENCRYPTION_KEY=${FZN_SECURITY_ENCRYPTION_KEY}
+      - FZN_SOCKET_SECURITY_API_SECRET=${FZN_SECURITY_API_SECRET}
+
+  fuzion-state:
+    image: docker.fzn.im/fuzion-state:${FZN_SVC_TAG}
+    depends_on:
+      - fuzion-db
+      - fuzion-redis
+      - fuzion-svc
+    restart: always
+    environment:
+      - RUST_BACKTRACE=1
+
+      - FZN_STATE_DATABASE_NAME=${FZN_DB_NAME}
+      - FZN_STATE_DATABASE_USER=${FZN_DB_USER}
+      - FZN_STATE_DATABASE_PASSWORD=${FZN_DB_PASSWORD}
+
+      - FZN_STATE_SECURITY_ENCRYPTION_KEY=${FZN_SECURITY_ENCRYPTION_KEY}
+      - FZN_STATE_SECURITY_API_SECRET=${FZN_SECURITY_API_SECRET}
+
+  fuzion-svc:
+    image: docker.fzn.im/fuzion-svc:${FZN_SVC_TAG}
+    depends_on:
+      - fuzion-db
+      - fuzion-redis
+    restart: always
+    environment:
+      - RUST_BACKTRACE=1
+
+      - FZN_SVC_HTTP_PUBLIC_HOST=${FZN_PUBLIC_HOST}
+      - FZN_SVC_HTTP_PUBLIC_PORT=${FZN_PUBLIC_PORT}
+      - FZN_SVC_HTTP_PUBLIC_SECURE=${FZN_PUBLIC_SECURE}
+
+      - FZN_SVC_DATABASE_NAME=${FZN_DB_NAME}
+      - FZN_SVC_DATABASE_USER=${FZN_DB_USER}
+      - FZN_SVC_DATABASE_PASSWORD=${FZN_DB_PASSWORD}
+
+      - FZN_SVC_OWNER_USERNAME=${FZN_OWNER_USERNAME}
+      - FZN_SVC_OWNER_EMAIL=${FZN_OWNER_EMAIL}
+      - FZN_SVC_OWNER_PASSWORD=${FZN_OWNER_PASSWORD}
+
+      - FZN_SVC_USERS_SALT=${FZN_USERS_SALT}
+      - FZN_SVC_SECURITY_ENCRYPTION_KEY=${FZN_SECURITY_ENCRYPTION_KEY}
+      - FZN_SVC_SECURITY_API_SECRET=${FZN_SECURITY_API_SECRET}
+    volumes:
+      - "./fuzion-svc-static:/var/local/fuzion-svc/static"
+
+  fuzion-web:
+    image: docker.fzn.im/fuzion-web:${FZN_WEB_TAG}
+    depends_on:
+      - fuzion-svc
+    restart: always
+    ports:
+      - "${FZN_LISTEN}:80"
+    volumes:
+      - "./public:/usr/share/nginx/html/public"
+      - "./fuzion-svc-static:/usr/share/nginx/html/static"
+      - "${FZN_CERT_DIR:-./certs}:/certs"
+
+  fuzion-upload:
+    image: docker.fzn.im/fuzion-upload:${FZN_UPLOAD_TAG}
+    restart: always
+    container_name: fuzion-upload
+    depends_on:
+      - fuzion-db
+    environment:
+      - RUST_BACKTRACE=1
+
+      - FZN_UPLOAD_DATABASE_NAME=${FZN_DB_NAME}
+      - FZN_UPLOAD_DATABASE_USER=${FZN_DB_USER}
+      - FZN_UPLOAD_DATABASE_PASSWORD=${FZN_DB_PASSWORD}
+    ports:
+      - "${FZN_UPLOAD_LISTEN}:8886"
+    volumes:
+      - "./fuzion-upload/:/usr/local/etc/fuzion-upload/"
+
+  fuzion-janus:
+    image: docker.fzn.im/fuzion-janus:${FZN_JANUS_TAG}
+    restart: always
+    container_name: fuzion-janus
+    network_mode: host
+    depends_on:
+      - fuzion-db
+    volumes:
+      - "${FZN_CERT_DIR:-./certs}:/certs"
+    environment:
+      - RUST_BACKTRACE=1
+
+      - FZN_JANUS_CERT_PEM=live/janus.fzn.im/fullchain.pem
+      - FZN_JANUS_CERT_KEY=live/janus.fzn.im/privkey.pem
+      - FZN_JANUS_DATABASE_HOST=${FZN_DB_HOST}
+      - FZN_JANUS_DATABASE_NAME=${FZN_DB_NAME}
+      - FZN_JANUS_DATABASE_USER=${FZN_DB_USER}
+      - FZN_JANUS_DATABASE_PORT=${FZN_DB_PORT}
+      - FZN_JANUS_DATABASE_PASSWORD=${FZN_DB_PASSWORD}
+      - FZN_JANUS_WS_GENERAL_PUBLIC_HOST=${FZN_JANUS_WS_GENERAL_PUBLIC_HOST}
+      - FZN_JANUS_HTTP_PUBLIC_HOST=${FZN_PUBLIC_HOST}
+      - FZN_JANUS_SECURITY_ENCRYPTION_KEY=${FZN_JANUS_SECURITY_ENCRYPTION_KEY}
+      - FZN_JANUS_SECURITY_API_SECRET=${FZN_JANUS_SECURITY_API_SECRET}
