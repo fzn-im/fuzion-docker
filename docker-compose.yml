@@ -3,7 +3,7 @@ name: fzn-im
 services:
 
   fuzion-db:
-    image: postgres:12
+    image: docker.io/postgres:18
     restart: always
     environment:
       - POSTGRES_DB=${FZN_DB_NAME}
@@ -13,7 +13,7 @@ services:
       - ./fuzion-db-data:/var/lib/postgresql/data
 
   fuzion-redis:
-    image: redis
+    image: docker.io/redis
     restart: always
 
   fuzion-socket:
