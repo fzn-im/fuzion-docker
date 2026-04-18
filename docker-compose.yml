@@ -10,7 +10,7 @@ services:
       - POSTGRES_USER=${FZN_DB_USER}
       - POSTGRES_PASSWORD=${FZN_DB_PASSWORD}
     volumes:
-      - ./fuzion-db-data:/var/lib/postgresql/data
+      - ./fuzion-db-data:/var/lib/postgresql
 
   fuzion-redis:
     image: docker.io/redis
